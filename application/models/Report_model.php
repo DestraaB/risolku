@@ -86,7 +86,7 @@ class Report_model extends CI_Model {
             $total_expenses = $exp ? (int)$exp : 0;
         }
 
-        // 4. Total Risol Terjual (Online + POS Stand)
+        // 4. Hitung Total Risol Terjual (Online + POS Stand)
         $this->db->select_sum('order_items.quantity');
         $this->db->from('order_items');
         $this->db->join('orders', 'orders.id = order_items.order_id');
@@ -112,6 +112,7 @@ class Report_model extends CI_Model {
         $net_profit = $total_revenue - $total_expenses;
 
         return [
+            'total_sales'      => $total_revenue,
             'total_revenue'    => $total_revenue,
             'pemasukan'        => $total_revenue,
             'online_revenue'   => $online_revenue,
@@ -124,6 +125,7 @@ class Report_model extends CI_Model {
             'net_profit'       => $net_profit,
             'laba_bersih'      => $net_profit,
             'total_orders'     => $total_orders,
+            'items_sold'       => $total_sold,
             'total_sold'       => $total_sold
         ];
     }
@@ -162,7 +164,9 @@ class Report_model extends CI_Model {
             if ($total_qty > 0) {
                 $result[] = [
                     'name'          => $p['name'],
-                    'variant'       => $p['variant'],
+                    'variant'       => $p['variant'] ?? '',
+                    'is_spicy'      => $p['is_spicy'] ?? 0,
+                    'total_qty'     => $total_qty,
                     'total_sold'    => $total_qty,
                     'total_revenue' => $total_qty * (int)$p['price']
                 ];
@@ -170,7 +174,7 @@ class Report_model extends CI_Model {
         }
 
         usort($result, function($a, $b) {
-            return $b['total_sold'] - $a['total_sold'];
+            return $b['total_qty'] - $a['total_qty'];
         });
 
         return $result;
