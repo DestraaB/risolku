@@ -2,6 +2,23 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Report_model extends CI_Model {
+        
+public function __construct() {
+        parent::__construct();
+        if (!$this->session->userdata('user_id') || $this->session->userdata('role') !== 'admin') {
+            redirect('login');
+        }
+        // Pastikan kedua model ini dimuat
+        $this->load->model('Stock_model');
+        $this->load->model('Stand_model'); 
+        if (!$this->session->userdata('user_id') || $this->session->userdata('role') !== 'admin') {
+            $this->session->set_flashdata('error', 'Akses ditolak! Silakan login sebagai Admin.');
+            redirect('login');
+            exit;
+        }
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $this->output->set_header('Pragma: no-cache');
+    }
 
     public function get_financial_summary($start_date, $end_date) {
         // 1. Ambil SEMUA pesanan (Online + Offline) dalam rentang tanggal, kecuali batal

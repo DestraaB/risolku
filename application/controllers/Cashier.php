@@ -3,11 +3,18 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Cashier extends CI_Controller {
 
-    public function __construct() {
+public function __construct() {
         parent::__construct();
         if (!$this->session->userdata('user_id') || $this->session->userdata('role') !== 'kasir') {
+            $this->session->set_flashdata('error', 'Akses ditolak! Silakan login sebagai Kasir.');
             redirect('login');
+            exit;
         }
+
+        // Cegah halaman terbuka lewat tombol Back browser setelah logout
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $this->output->set_header('Pragma: no-cache');
+
         $this->load->model('Stand_model');
         $this->load->model('Stock_model');
     }

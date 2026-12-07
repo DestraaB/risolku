@@ -9,6 +9,13 @@ class Finance extends CI_Controller {
             redirect('login');
         }
         $this->load->model('Finance_model');
+        if (!$this->session->userdata('user_id') || $this->session->userdata('role') !== 'admin') {
+            $this->session->set_flashdata('error', 'Akses ditolak! Silakan login sebagai Admin.');
+            redirect('login');
+            exit;
+        }
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $this->output->set_header('Pragma: no-cache');
     }
 
     public function expenses() {
