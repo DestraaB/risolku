@@ -65,7 +65,7 @@
     </form>
 </div>
 
-<!-- ================= MODAL QRIS E-WALLET (Sebelumnya Terlewat) ================= -->
+<!-- ================= MODAL QRIS E-WALLET ================= -->
 <div class="modal fade" id="qrisModal" tabindex="-1" aria-labelledby="qrisModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4 shadow">
@@ -76,14 +76,40 @@
             <div class="modal-body text-center pt-2">
                 <p class="text-muted small mb-3">Silakan <b>scan</b> kode QR di bawah ini menggunakan aplikasi DANA, GoPay, OVO, atau m-Banking Anda.</p>
                 
-                <img src="<?= base_url('assets/img/dummy-qris.jpg'); ?>" alt="QRIS RisolKu" class="img-fluid border rounded-4 p-2 shadow-sm mb-3" style="max-width: 200px;">
+                <?php
+                $qris_files = [
+                    FCPATH . 'assets/img/qris.png',
+                    FCPATH . 'assets/img/qris.jpg',
+                    FCPATH . 'assets/img/qris.jpeg',
+                    FCPATH . 'assets/img/qris.png.png',
+                    FCPATH . 'assets/qris.png'
+                ];
+                $qris_data_uri = '';
+                foreach ($qris_files as $file) {
+                    if (file_exists($file)) {
+                        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                        $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/png';
+                        $qris_data_uri = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($file));
+                        break;
+                    }
+                }
+                ?>
+
+                <?php if ($qris_data_uri !== ''): ?>
+                    <img src="<?= $qris_data_uri; ?>" alt="QRIS RisolKu" class="img-fluid border rounded-4 p-2 shadow-sm mb-3" style="max-width: 200px;">
+                <?php else: ?>
+                    <div class="alert alert-warning small rounded-4 mb-3">
+                        File belum ditemukan di folder:<br>
+                        <code><?= FCPATH . 'assets\img\qris.png'; ?></code>
+                    </div>
+                <?php endif; ?>
                 
                 <div class="bg-light p-3 rounded-4 mb-3 text-start">
                     <span class="d-block small text-muted">Atau transfer manual ke rekening:</span>
-                    <strong class="d-block fs-6 text-dark">BCA 1234567890 a/n RisolKu</strong>
+                    <strong class="d-block fs-6 text-dark">MANDIRI 13370028601223 a/n Destra Bintang Wijaya</strong>
                 </div>
                 
-                <p class="small text-danger fw-bold mb-0">Pesanan baru akan diproses setelah kasir menerima dana masuk.</p>
+                <p class="small text-danger fw-bold mb-0">Pesanan baru akan diproses setelah menerima dana masuk dan lampirkan bukti transaksi ke whatsapp admin</p>
             </div>
             <div class="modal-footer border-0 pt-0">
                 <button type="button" class="btn btn-brand w-100 rounded-pill fw-bold text-white shadow-sm" data-bs-dismiss="modal">Saya Mengerti</button>

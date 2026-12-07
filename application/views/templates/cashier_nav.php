@@ -14,9 +14,9 @@
             <small class="fw-semibold" style="font-size: 0.75rem;">Jualan</small>
         </a>
         
-        <a href="#" class="text-decoration-none text-center text-muted">
-            <i class="fas fa-box fs-4 d-block mb-1"></i>
-            <small class="fw-semibold" style="font-size: 0.75rem;">Stok</small>
+        <a href="<?= base_url('cashier/stock'); ?>" class="nav-link text-center <?= ($this->uri->segment(2) == 'stock') ? 'active text-warning fw-bold' : 'text-muted'; ?>">
+            <i class="fas fa-boxes-stacked d-block fs-5 mb-1"></i>
+            <small>Stok</small>
         </a>
 
     </div>

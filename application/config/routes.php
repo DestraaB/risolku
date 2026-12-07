@@ -77,4 +77,6 @@ $route['cashier'] = 'cashier/index';
 $route['cashier/orders'] = 'cashier/orders';                               
 $route['cashier/update_order_status/(:any)/(:any)'] = 'cashier/update_order_status/$1/$2'; 
 $route['cashier/close'] = 'cashier/close';                              
-$route['cashier/process_close'] = 'cashier/process_close';                 
+$route['cashier/process_close'] = 'cashier/process_close'; 
+$route['cashier/stock'] = 'cashier/stock';
+$route['cashier/stok']  = 'cashier/stock';                

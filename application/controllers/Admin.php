@@ -7,43 +7,83 @@ public function index() {
     $this->dashboard();
 }
 
-public function dashboard() {
+public function dashboard()
+    {
     $data['title'] = 'Dashboard Admin - RisolKu';
     $today = date('Y-m-d');
 
-    // 1. Total Penjualan Hari Ini (Online + Offline, kecuali batal)
+    // 1A. Penjualan dari Pesanan Online (tabel orders)
     $this->db->select_sum('total_amount');
     $this->db->where('DATE(created_at)', $today);
     $this->db->where_not_in('order_status', ['cancelled', 'batal']);
-    $penjualan = $this->db->get('orders')->row()->total_amount;
-    $data['penjualan_hari_ini'] = $penjualan ? (int)$penjualan : 0;
+    if ($this->db->table_exists('sales') && $this->db->field_exists('order_type', 'orders')) {
+        $this->db->where('order_type', 'online');
+    }
+    $online_sales = $this->db->get('orders')->row()->total_amount;
+    $total_online = $online_sales ? (int)$online_sales : 0;
 
-    // 2. Total Pcs Risol Terjual Hari Ini
+    // 1B. Penjualan dari POS Kasir / Stand (tabel sales)
+    $total_pos = 0;
+    if ($this->db->table_exists('sales')) {
+        $this->db->select_sum('sales.total_amount');
+        $this->db->from('sales');
+        if ($this->db->field_exists('stand_session_id', 'sales')) {
+            $this->db->join('stand_sessions', 'stand_sessions.id = sales.stand_session_id', 'left');
+            $this->db->group_start();
+            if ($this->db->field_exists('created_at', 'sales')) {
+                $this->db->where('DATE(sales.created_at)', $today);
+            }
+            $this->db->or_where('DATE(stand_sessions.opened_at)', $today);
+            $this->db->or_where('DATE(stand_sessions.closed_at)', $today);
+            $this->db->group_end();
+        } elseif ($this->db->field_exists('created_at', 'sales')) {
+            $this->db->where('DATE(sales.created_at)', $today);
+        }
+        $pos_res = $this->db->get()->row()->total_amount;
+        $total_pos = $pos_res ? (int)$pos_res : 0;
+    }
+
+    $data['penjualan_hari_ini'] = $total_online + $total_pos;
+
+    // 2A. Risol Terjual dari Pesanan Online (order_items)
     $this->db->select_sum('order_items.quantity');
     $this->db->from('order_items');
     $this->db->join('orders', 'orders.id = order_items.order_id');
     $this->db->where('DATE(orders.created_at)', $today);
     $this->db->where_not_in('orders.order_status', ['cancelled', 'batal']);
-    $risol = $this->db->get()->row()->quantity;
-    $data['risol_terjual'] = $risol ? (int)$risol : 0;
+    if ($this->db->table_exists('sales') && $this->db->field_exists('order_type', 'orders')) {
+        $this->db->where('orders.order_type', 'online');
+    }
+    $risol_online = $this->db->get()->row()->quantity;
+
+    // 2B. Risol Terjual dari POS Stand (stand_stock)
+    $risol_pos = 0;
+    if ($this->db->table_exists('stand_stock')) {
+        $this->db->select_sum('stand_stock.quantity_sold');
+        $this->db->from('stand_stock');
+        $this->db->join('stand_sessions', 'stand_sessions.id = stand_stock.stand_session_id');
+        $this->db->group_start();
+        $this->db->where('DATE(stand_sessions.opened_at)', $today);
+        $this->db->or_where('DATE(stand_sessions.closed_at)', $today);
+        $this->db->group_end();
+        $risol_pos = $this->db->get()->row()->quantity_sold;
+    }
+
+    $data['risol_terjual'] = (int)($risol_online ?? 0) + (int)($risol_pos ?? 0);
 
     // 3. Total Stok Beku (Pusat)
     $beku = $this->db->select_sum('stock_frozen')->get('products')->row()->stock_frozen;
     $data['stok_beku'] = $beku ? (int)$beku : 0;
 
-    // 4. Total Stok Stand (Cabang - cek dari stand aktif, fallback ke tabel products)
+    // 4. Total Stok Stand (Cabang yang masih buka)
     $stok_stand = 0;
-    if ($this->db->table_exists('stand_session_items')) {
-        $this->db->select_sum('stand_session_items.remaining_stock');
-        $this->db->from('stand_session_items');
-        $this->db->join('stand_sessions', 'stand_sessions.id = stand_session_items.stand_session_id');
+    if ($this->db->table_exists('stand_stock')) {
+        $this->db->select_sum('stand_stock.quantity_remaining');
+        $this->db->from('stand_stock');
+        $this->db->join('stand_sessions', 'stand_sessions.id = stand_stock.stand_session_id');
         $this->db->where('stand_sessions.status', 'open');
-        $res_stand = $this->db->get()->row()->remaining_stock;
+        $res_stand = $this->db->get()->row()->quantity_remaining;
         $stok_stand = $res_stand ? (int)$res_stand : 0;
-    }
-    if ($stok_stand === 0 && $this->db->field_exists('stock_stand', 'products')) {
-        $res_prod = $this->db->select_sum('stock_stand')->get('products')->row()->stock_stand;
-        $stok_stand = $res_prod ? (int)$res_prod : 0;
     }
     $data['stok_stand'] = $stok_stand;
 
@@ -61,8 +101,11 @@ public function dashboard() {
     }
     $data['laba_bersih'] = $data['penjualan_hari_ini'] - $data['pengeluaran_hari_ini'];
 
-    // 6. Stand Hari Ini
+    // 6. Stand Hari Ini (yang dibuka atau ditutup hari ini)
+    $this->db->group_start();
     $this->db->where('DATE(opened_at)', $today);
+    $this->db->or_where('DATE(closed_at)', $today);
+    $this->db->group_end();
     $this->db->order_by('opened_at', 'DESC');
     $data['stand_hari_ini'] = $this->db->get('stand_sessions')->result_array();
 

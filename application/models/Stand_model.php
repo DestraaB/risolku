@@ -119,49 +119,93 @@ class Stand_model extends CI_Model {
         $this->db->trans_complete();
         return $this->db->trans_status();
     }
-    // Menghitung total penjualan (Cash & Transfer) berdasarkan rentang waktu Buka Stand
+// Menghitung total penjualan (Cash & Transfer) dari POS Offline (sales) + Online (orders)
     public function get_sales_summary($session_id) {
-        // 1. Ambil data sesi untuk mengetahui jam berapa stand ini mulai dibuka
         $session = $this->db->get_where('stand_sessions', ['id' => $session_id])->row_array();
-        
-        $this->db->select('payment_method, SUM(total_amount) as total');
-        
-        // 2. Hitung pesanan yang terjadi SETELAH stand dibuka hari ini
-        $this->db->where('created_at >=', $session['opened_at']);
-        $this->db->where_in('order_status', ['completed', 'ready']); // Hanya pesanan yang sukses/selesai
-        $this->db->group_by('payment_method');
-        $result = $this->db->get('orders')->result_array();
+        $opened_at = $session ? $session['opened_at'] : date('Y-m-d 00:00:00');
 
         $summary = ['cash' => 0, 'transfer' => 0, 'total' => 0];
-        foreach ($result as $row) {
-            // Gabungkan e-wallet dan transfer ke dalam 'transfer'
-            if ($row['payment_method'] == 'cash') {
-                $summary['cash'] = $row['total'];
-            } else {
-                $summary['transfer'] += $row['total'];
+        $has_sales_rows = false;
+
+        // 1. Ambil transaksi POS Offline dari tabel 'sales'
+        if ($this->db->table_exists('sales')) {
+            $offline_sales = $this->db->get_where('sales', ['stand_session_id' => $session_id])->result_array();
+            if (!empty($offline_sales)) {
+                $has_sales_rows = true;
+                foreach ($offline_sales as $s) {
+                    $amt = (int)($s['total_amount'] ?? 0);
+                    $method = strtolower($s['payment_method'] ?? 'cash');
+                    if ($method === 'cash' || $method === 'tunai' || $method === '') {
+                        $summary['cash'] += $amt;
+                    } else {
+                        $summary['transfer'] += $amt;
+                    }
+                    $summary['total'] += $amt;
+                }
             }
-            
-            $summary['total'] += $row['total'];
         }
+
+        // 2. Ambil pesanan dari tabel 'orders' sejak stand dibuka (kecuali batal)
+        if ($this->db->table_exists('orders')) {
+            $this->db->where('created_at >=', $opened_at);
+            $this->db->where_not_in('order_status', ['cancelled', 'batal']);
+            if ($has_sales_rows && $this->db->field_exists('order_type', 'orders')) {
+                $this->db->where('order_type', 'online');
+            }
+            $orders = $this->db->get('orders')->result_array();
+
+            foreach ($orders as $o) {
+                $amt = (int)($o['total_amount'] ?? 0);
+                $method = strtolower($o['payment_method'] ?? 'cash');
+                if ($method === 'cash' || $method === 'tunai') {
+                    $summary['cash'] += $amt;
+                } else {
+                    $summary['transfer'] += $amt;
+                }
+                $summary['total'] += $amt;
+            }
+        }
+
         return $summary;
     }
+
     // --- EKSEKUSI PENUTUPAN STAND ---
     public function close_session($session_id, $actual_cash, $notes) {
+        $this->db->trans_start();
+
         $data = [
             'status'        => 'closed',
             'closed_at'     => date('Y-m-d H:i:s'),
             'actual_cash'   => $actual_cash,
             'closing_notes' => $notes
         ];
-        
         $this->db->where('id', $session_id);
-        return $this->db->update('stand_sessions', $data);
+        $this->db->update('stand_sessions', $data);
+
+        // Kembalikan sisa stok stand ke stok beku
+        if ($this->db->table_exists('stand_stock')) {
+            $remaining_stocks = $this->db->get_where('stand_stock', ['stand_session_id' => $session_id])->result_array();
+            foreach ($remaining_stocks as $st) {
+                if ((int)$st['quantity_remaining'] > 0) {
+                    $this->db->set('stock_frozen', 'stock_frozen + ' . (int)$st['quantity_remaining'], FALSE);
+                    $this->db->where('id', $st['product_id']);
+                    $this->db->update('products');
+
+                    $this->db->where('id', $st['id']);
+                    $this->db->update('stand_stock', [
+                        'quantity_returned'  => (int)$st['quantity_remaining'],
+                        'quantity_remaining' => 0
+                    ]);
+                }
+            }
+        }
+
+        $this->db->trans_complete();
+        return $this->db->trans_status();
     }
-        // --- FUNGSI UNTUK CHECKOUT PELANGGAN (Tahap 2) ---
+    // Fungsi untuk mengecek stand yang sedang buka pada halaman Checkout Customer
     public function get_active_stands() {
-        // Mencari sesi stand yang statusnya masih 'open'
         $this->db->where('status', 'open');
         return $this->db->get('stand_sessions')->result_array();
     }
-
 }

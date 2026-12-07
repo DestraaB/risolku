@@ -179,4 +179,21 @@ class Cashier extends CI_Controller {
         $this->session->set_flashdata('success', 'Status pesanan berhasil diperbarui!');
         redirect('cashier/orders');
     }
+    public function stock() {
+        $data['title'] = 'Stok Stand - RisolKu';
+        $user_id = $this->session->userdata('user_id');
+        $data['active_session'] = $this->Stand_model->get_active_session($user_id);
+
+        if (!$data['active_session']) {
+            $this->session->set_flashdata('error', 'Silakan buka stand terlebih dahulu untuk melihat stok.');
+            redirect('cashier/dashboard');
+        }
+
+        $data['stand_stock'] = $this->Stand_model->get_active_stand_stock($data['active_session']['id']);
+
+        $this->load->view('templates/header', $data);
+        $this->load->view('cashier/stock', $data);
+        $this->load->view('templates/cashier_nav');
+        $this->load->view('templates/footer');
+    }
 }
