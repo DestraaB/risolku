@@ -32,7 +32,7 @@ class Users extends CI_Controller {
         }
 
         $data = [
-            'name'           => $this->input->post('name', TRUE),
+           ' name'           => $this->input->post('name', TRUE),
             'username'       => $username,
             'password'       => password_hash($this->input->post('password'), PASSWORD_BCRYPT),
             'role'           => 'kasir',

@@ -67,4 +67,5 @@ class Stock extends CI_Controller {
         $this->load->view('admin/stock/stand', $data);
         $this->load->view('templates/footer');
     }
+
 }
